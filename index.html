@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Vakantie Uitgaven">
+<title>Vakantie Uitgaven</title>
+<style>
+  :root{
+    --bg:#f5f5f7; --card:#ffffff; --text:#1c1c1e; --sub:#6e6e73;
+    --accent:#0071e3; --accent-dark:#0058b0; --border:#e5e5ea;
+    --danger:#ff3b30; --success:#34c759;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg); color:var(--text); padding-bottom:60px;
+  }
+  header{
+    padding:16px 16px 8px; position:sticky; top:0; background:var(--bg); z-index:10;
+  }
+  h1{font-size:22px; margin:0 0 4px;}
+  .sub{color:var(--sub); font-size:13px; margin-bottom:8px;}
+  .container{padding:0 12px;}
+  .card{
+    background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px;
+    box-shadow:0 1px 2px rgba(0,0,0,0.04);
+  }
+  .card h2{font-size:15px; margin:0 0 10px; display:flex; align-items:center; justify-content:space-between;}
+  label{display:block; font-size:12px; color:var(--sub); margin-bottom:3px; margin-top:8px;}
+  input, select, textarea{
+    width:100%; padding:10px; border:1px solid var(--border); border-radius:10px;
+    font-size:15px; background:#fafafa; color:var(--text);
+  }
+  input[type=checkbox]{width:auto;}
+  textarea{resize:vertical; min-height:40px;}
+  button{
+    border:none; border-radius:10px; padding:11px 14px; font-size:15px; font-weight:600;
+    cursor:pointer; -webkit-appearance:none;
+  }
+  .btn-primary{background:var(--accent); color:#fff; width:100%; margin-top:12px;}
+  .btn-primary:active{background:var(--accent-dark);}
+  .btn-secondary{background:#eceef1; color:var(--text);}
+  .btn-danger{background:#ffe5e3; color:var(--danger);}
+  .btn-small{padding:6px 10px; font-size:13px; border-radius:8px;}
+  .row{display:flex; gap:8px;}
+  .row > *{flex:1;}
+  .receipt-area{
+    border:2px dashed var(--border); border-radius:12px; padding:14px; text-align:center;
+    margin-top:8px; color:var(--sub); font-size:13px;
+  }
+  .receipt-preview{max-width:100%; max-height:160px; border-radius:8px; margin-top:8px; display:block;}
+  .ocr-status{font-size:13px; color:var(--accent); margin-top:6px;}
+  .ocr-raw{
+    font-size:11px; color:var(--sub); background:#fafafa; border-radius:8px; padding:8px;
+    margin-top:6px; max-height:80px; overflow:auto; white-space:pre-wrap; display:none;
+  }
+  .toggle-link{font-size:12px; color:var(--accent); margin-top:4px; display:inline-block; cursor:pointer;}
+  .expense-item{
+    border-bottom:1px solid var(--border); padding:10px 0; display:flex; gap:10px; align-items:center;
+  }
+  .expense-item:last-child{border-bottom:none;}
+  .expense-thumb{width:44px; height:44px; border-radius:8px; object-fit:cover; flex-shrink:0; background:#eee;}
+  .expense-info{flex:1; min-width:0;}
+  .expense-info .top{display:flex; justify-content:space-between; font-size:14px; font-weight:600;}
+  .expense-info .meta{font-size:12px; color:var(--sub); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .expense-actions{display:flex; gap:6px;}
+  .totals{display:flex; flex-direction:column; gap:4px; font-size:14px;}
+  .totals .grand{font-weight:700; font-size:16px; border-top:1px solid var(--border); padding-top:8px; margin-top:4px;}
+  .budget-box{margin-top:10px; padding-top:10px; border-top:1px solid var(--border);}
+  .budget-bar{width:100%; height:10px; background:#eceef1; border-radius:6px; overflow:hidden; margin:6px 0;}
+  .budget-bar-fill{height:100%; border-radius:6px; transition:width .2s;}
+  .budget-remaining{font-weight:700; font-size:16px;}
+  .country-row{display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:6px; align-items:center; margin-bottom:6px;}
+  .country-row input{padding:8px; font-size:13px;}
+  .payment-row{display:grid; grid-template-columns:1fr auto; gap:6px; align-items:center; margin-bottom:6px;}
+  .payment-row input{padding:8px; font-size:13px;}
+  .category-row{display:grid; grid-template-columns:1fr auto; gap:6px; align-items:center; margin-bottom:6px;}
+  .category-row input{padding:8px; font-size:13px;}
+  .empty{color:var(--sub); font-size:13px; text-align:center; padding:20px 0;}
+  .pill{
+    font-size:11px; padding:2px 8px; border-radius:20px; background:#eef4ff; color:var(--accent); font-weight:600;
+  }
+  footer{text-align:center; font-size:11px; color:var(--sub); padding:16px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧳 Vakantie Uitgaven</h1>
+  <div class="sub">Bijhouden per land &amp; valuta — bonnetjes scannen — export naar Excel</div>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2 onclick="toggleSettings()">⚙️ Landen &amp; valuta <span class="toggle-link" id="settingsToggle">tonen</span></h2>
+    <div id="settingsBody" style="display:none;">
+      <label>Thuisvaluta (voor totalen)</label>
+      <input id="homeCurrency" maxlength="3" placeholder="EUR" oninput="saveSettingsSoon()">
+      <label>Totaal budget (in thuisvaluta, optioneel)</label>
+      <input id="budgetInput" type="number" step="0.01" placeholder="bv. 2000" oninput="saveSettingsSoon()">
+      <div style="margin-top:10px; font-size:11px; color:var(--sub);">Land · Valutacode · Koers naar thuisvaluta (bv. 1 USD = 0.92 EUR → vul 0.92 in)</div>
+      <div id="countryRows"></div>
+      <div class="row" style="margin-top:8px;">
+        <button class="btn-secondary btn-small" onclick="addCountryRow()">+ Land toevoegen</button>
+        <button class="btn-secondary btn-small" onclick="fetchLiveRates()">🔄 Live koersen ophalen</button>
+      </div>
+      <div class="ocr-status" id="rateStatus"></div>
+
+      <div style="margin-top:16px; font-size:11px; color:var(--sub);">💳 Betaalmethodes (voor het uitgave-formulier)</div>
+      <div id="paymentRows"></div>
+      <button class="btn-secondary btn-small" onclick="addPaymentRow()">+ Betaalmethode toevoegen</button>
+
+      <div style="margin-top:16px; font-size:11px; color:var(--sub);">🏷️ Categorieën (voor het uitgave-formulier)</div>
+      <div id="categoryRows"></div>
+      <button class="btn-secondary btn-small" onclick="addCategoryRow()">+ Categorie toevoegen</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 id="addExpenseHeading">➕ Nieuwe uitgave</h2>
+
+    <label>Bonnetje (foto)</label>
+    <div class="receipt-area" id="receiptArea">
+      <input type="file" accept="image/*,application/pdf" id="receiptInput" onchange="handleReceipt(event)" style="display:none;">
+      <div id="receiptPrompt" onclick="document.getElementById('receiptInput').click()" style="cursor:pointer;">
+        📷 Tik om een foto te maken, te kiezen uit foto's, of te uploaden vanuit Bestanden/scans<br>de app leest bedrag &amp; datum automatisch uit foto's
+      </div>
+      <img id="receiptPreview" class="receipt-preview" style="display:none;">
+      <div class="ocr-status" id="ocrStatus"></div>
+      <div class="ocr-raw" id="ocrRaw"></div>
+      <span class="toggle-link" id="ocrRawToggle" style="display:none;" onclick="toggleOcrRaw()">herkende tekst tonen</span>
+      <label style="margin-top:8px; display:flex; align-items:center; gap:6px; font-size:12px;">
+        <input type="checkbox" id="keepPhoto" checked style="width:auto;"> Foto/PDF bewaren bij deze uitgave
+      </label>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Datum</label>
+        <input type="date" id="fDate">
+      </div>
+      <div>
+        <label>Land</label>
+        <select id="fCountry" onchange="updateCurrencyLabel()"></select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Betaald tot nu toe (<span id="currencyLabel">—</span>)</label>
+        <input type="number" step="0.01" id="fAmount" placeholder="0.00">
+      </div>
+      <div>
+        <label>Categorie</label>
+        <select id="fCategory"></select>
+      </div>
+    </div>
+
+    <label>Totaalbedrag <span style="font-weight:400;">optioneel, alleen bij een aanbetaling</span></label>
+    <input type="number" step="0.01" id="fTotalAmount" placeholder="laat leeg als volledig betaald">
+
+    <div class="row">
+      <div>
+        <label>Werkelijk bedrag (EUR) <span style="font-weight:400;">optioneel</span></label>
+        <input type="number" step="0.01" id="fActualEur" placeholder="laat leeg voor schatting">
+      </div>
+      <div>
+        <label>&nbsp;</label>
+        <label style="display:flex; align-items:center; gap:6px; font-size:13px; padding:10px 0 0;">
+          <input type="checkbox" id="fCharged" style="width:auto;"> Afgeschreven van bank
+        </label>
+      </div>
+    </div>
+
+    <label>Betaalmethode</label>
+    <select id="fPayment"></select>
+
+    <label>Notitie (optioneel)</label>
+    <input id="fNote" placeholder="bv. avondeten restaurant">
+
+    <button class="btn-primary" id="submitBtn" onclick="addExpense()">Uitgave toevoegen</button>
+    <button class="btn-secondary" id="cancelEditBtn" style="width:100%; margin-top:8px; display:none;" onclick="cancelEdit()">Bewerken annuleren</button>
+  </div>
+
+  <div class="card">
+    <h2>📋 Uitgaven <span class="pill" id="countPill">0</span></h2>
+    <div id="expenseList"><div class="empty">Nog geen uitgaven toegevoegd</div></div>
+  </div>
+
+  <div class="card">
+    <h2>💰 Totalen</h2>
+    <div class="totals" id="totalsBox"></div>
+  </div>
+
+  <div class="card">
+    <h2>⬇️ Exporteren</h2>
+    <button class="btn-primary" onclick="exportExcel()">Download Excel (.xlsx)</button>
+    <div style="font-size:11px; color:var(--sub); margin-top:4px;">Als er bonnetjes zijn opgeslagen krijg je een .zip met de Excel + map "bonnetjes", met klikbare links in de Excel. Pak de zip uit en houd het Excel-bestand en de map bij elkaar.</div>
+    <button class="btn-secondary" style="width:100%; margin-top:8px;" onclick="exportCsv()">Download CSV</button>
+    <button class="btn-danger" style="width:100%; margin-top:8px;" onclick="resetAll()">Alles wissen</button>
+  </div>
+
+  <div class="card">
+    <h2>💾 Back-up (overzetten tussen toestellen)</h2>
+    <div style="font-size:11px; color:var(--sub); margin-bottom:8px;">Safari synct app-data niet automatisch tussen je Mac en iPhone, ook niet met dezelfde iCloud-account. Exporteer hier een back-up op het ene toestel en importeer 'm op het andere om met dezelfde data verder te gaan.</div>
+    <button class="btn-primary" onclick="exportBackup()">Back-up exporteren</button>
+    <input type="file" accept="application/json,.json" id="backupInput" style="display:none;" onchange="handleImportBackup(event)">
+    <button class="btn-secondary" style="width:100%; margin-top:8px;" onclick="document.getElementById('backupInput').click()">Back-up importeren</button>
+  </div>
+
+</div>
+
+<footer>Alles wordt lokaal op je iPhone opgeslagen (in Safari). Voeg toe aan beginscherm voor app-gevoel: Deel-knop → "Zet op beginscherm".</footer>
+
+<script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+const SETTINGS_KEY = 'vakantie_settings_v1';
+const EXPENSES_KEY = 'vakantie_expenses_v1';
+
+let settings = loadSettings();
+let expenses = loadExpenses();
+let lastReceiptDataUrl = null;
+let editingId = null;
+
+function loadSettings(){
+  const raw = localStorage.getItem(SETTINGS_KEY);
+  if(raw){
+    const parsed = JSON.parse(raw);
+    if(!parsed.paymentMethods || !parsed.paymentMethods.length){
+      parsed.paymentMethods = ['Mastercard EP','Mastercard JT','Visa EP','Pin EP','Pin JT','Cash','Bank ING','Bank ABN'];
+    }
+    if(!parsed.categories || !parsed.categories.length){
+      parsed.categories = ['Tickets','Hotel','Vaccinaties','Parkeren','Transport OV','Transport privé','Visum','Ontbijt','Lunch','Diner','Snacks','Drinks','Attracties','Activiteiten','Boodschappen','Overig'];
+    }
+    if(typeof parsed.budget !== 'number') parsed.budget = 0;
+    return parsed;
+  }
+  return {
+    home: 'EUR',
+    budget: 0,
+    countries: [
+      {name:'Nederland', currency:'EUR', rate:1},
+      {name:'Singapore', currency:'SGD', rate:0.677},
+      {name:'Indonesië', currency:'IDR', rate:0.0000484}
+    ],
+    paymentMethods: ['Mastercard EP','Mastercard JT','Visa EP','Pin EP','Pin JT','Cash','Bank ING','Bank ABN'],
+    categories: ['Tickets','Hotel','Vaccinaties','Parkeren','Transport OV','Transport privé','Visum','Ontbijt','Lunch','Diner','Snacks','Drinks','Attracties','Activiteiten','Boodschappen','Overig']
+  };
+}
+function saveSettings(){
+  settings.home = (document.getElementById('homeCurrency').value || 'EUR').toUpperCase().slice(0,3);
+  settings.budget = parseFloat(document.getElementById('budgetInput').value) || 0;
+  const rows = document.querySelectorAll('.country-row');
+  settings.countries = Array.from(rows).map(r=>({
+    name: r.querySelector('.c-name').value || 'Land',
+    currency: (r.querySelector('.c-cur').value || '').toUpperCase().slice(0,3) || 'EUR',
+    rate: parseFloat(r.querySelector('.c-rate').value) || 1
+  }));
+  const paymentRows = document.querySelectorAll('.payment-row input');
+  settings.paymentMethods = Array.from(paymentRows).map(i=>i.value || 'Methode').filter(v=>v.trim() !== '');
+  const categoryRows = document.querySelectorAll('.category-row input');
+  settings.categories = Array.from(categoryRows).map(i=>i.value || 'Categorie').filter(v=>v.trim() !== '');
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  renderCountrySelect();
+  renderPaymentSelect();
+  renderCategorySelect();
+  renderTotals();
+}
+let saveTimer=null;
+function saveSettingsSoon(){ clearTimeout(saveTimer); saveTimer=setTimeout(saveSettings, 400); }
+
+function loadExpenses(){
+  const raw = localStorage.getItem(EXPENSES_KEY);
+  return raw ? JSON.parse(raw) : [];
+}
+function saveExpenses(){
+  localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
+}
+
+function toggleSettings(){
+  const body = document.getElementById('settingsBody');
+  const open = body.style.display !== 'none';
+  body.style.display = open ? 'none' : 'block';
+  document.getElementById('settingsToggle').textContent = open ? 'tonen' : 'verbergen';
+}
+
+function renderSettingsForm(){
+  document.getElementById('homeCurrency').value = settings.home;
+  document.getElementById('budgetInput').value = settings.budget || '';
+  const container = document.getElementById('countryRows');
+  container.innerHTML = '';
+  settings.countries.forEach((c, i)=> container.appendChild(makeCountryRow(c, i)));
+  renderPaymentRows();
+  renderCategoryRows();
+}
+
+function renderPaymentRows(){
+  const container = document.getElementById('paymentRows');
+  container.innerHTML = '';
+  settings.paymentMethods.forEach((p, i)=> container.appendChild(makePaymentRow(p, i)));
+}
+function makePaymentRow(p, i){
+  const div = document.createElement('div');
+  div.className = 'payment-row';
+  div.innerHTML = `
+    <input value="${escapeHtml(p)}" placeholder="Betaalmethode" oninput="saveSettingsSoon()">
+    <button class="btn-danger btn-small" onclick="removePaymentRow(${i})">✕</button>
+  `;
+  return div;
+}
+function addPaymentRow(){
+  settings.paymentMethods.push('Nieuwe methode');
+  renderPaymentRows();
+  saveSettings();
+}
+function removePaymentRow(i){
+  settings.paymentMethods.splice(i,1);
+  renderPaymentRows();
+  saveSettings();
+}
+
+function renderCategoryRows(){
+  const container = document.getElementById('categoryRows');
+  container.innerHTML = '';
+  settings.categories.forEach((c, i)=> container.appendChild(makeCategoryRow(c, i)));
+}
+function makeCategoryRow(c, i){
+  const div = document.createElement('div');
+  div.className = 'category-row';
+  div.innerHTML = `
+    <input value="${escapeHtml(c)}" placeholder="Categorie" oninput="saveSettingsSoon()">
+    <button class="btn-danger btn-small" onclick="removeCategoryRow(${i})">✕</button>
+  `;
+  return div;
+}
+function addCategoryRow(){
+  settings.categories.push('Nieuwe categorie');
+  renderCategoryRows();
+  saveSettings();
+}
+function removeCategoryRow(i){
+  settings.categories.splice(i,1);
+  renderCategoryRows();
+  saveSettings();
+}
+function makeCountryRow(c, i){
+  const div = document.createElement('div');
+  div.className = 'country-row';
+  div.innerHTML = `
+    <input class="c-name" value="${escapeHtml(c.name)}" placeholder="Land" oninput="saveSettingsSoon()">
+    <input class="c-cur" value="${escapeHtml(c.currency)}" placeholder="USD" maxlength="3" oninput="saveSettingsSoon()">
+    <input class="c-rate" type="number" step="0.0001" value="${c.rate}" placeholder="koers" oninput="saveSettingsSoon()">
+    <button class="btn-danger btn-small" onclick="removeCountryRow(${i})">✕</button>
+  `;
+  return div;
+}
+async function fetchLiveRates(){
+  const status = document.getElementById('rateStatus');
+  const home = (document.getElementById('homeCurrency').value || 'EUR').toUpperCase().slice(0,3);
+  status.textContent = '🔄 Koersen ophalen...';
+  try{
+    const resp = await fetch(`https://api.frankfurter.dev/v1/latest?base=${home}`);
+    if(!resp.ok) throw new Error('request failed');
+    const data = await resp.json();
+    const rows = document.querySelectorAll('.country-row');
+    let updated = 0, skipped = [];
+    rows.forEach(r=>{
+      const curInput = r.querySelector('.c-cur');
+      const rateInput = r.querySelector('.c-rate');
+      const cur = (curInput.value || '').toUpperCase().slice(0,3);
+      if(cur === home){
+        rateInput.value = 1;
+        updated++;
+      } else if(data.rates && data.rates[cur]){
+        rateInput.value = +(1 / data.rates[cur]).toFixed(8);
+        updated++;
+      } else {
+        skipped.push(cur);
+      }
+    });
+    saveSettings();
+    status.textContent = skipped.length
+      ? `✅ ${updated} koers(en) bijgewerkt. Niet gevonden: ${skipped.join(', ')}`
+      : `✅ ${updated} koers(en) bijgewerkt (bron: ECB, via frankfurter.dev)`;
+  } catch(err){
+    console.error(err);
+    status.textContent = '⚠️ Kon geen live koersen ophalen — check je internetverbinding.';
+  }
+}
+
+function addCountryRow(){
+  settings.countries.push({name:'Nieuw land', currency:'USD', rate:1});
+  renderSettingsForm();
+  saveSettings();
+}
+function removeCountryRow(i){
+  settings.countries.splice(i,1);
+  renderSettingsForm();
+  saveSettings();
+}
+
+function renderCountrySelect(){
+  const sel = document.getElementById('fCountry');
+  const current = sel.value;
+  sel.innerHTML = settings.countries.map(c=>`<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+  if(current) sel.value = current;
+  updateCurrencyLabel();
+}
+function renderPaymentSelect(){
+  const sel = document.getElementById('fPayment');
+  const current = sel.value;
+  sel.innerHTML = settings.paymentMethods.map(p=>`<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+  if(current && settings.paymentMethods.includes(current)) sel.value = current;
+}
+
+function renderCategorySelect(){
+  const sel = document.getElementById('fCategory');
+  const current = sel.value;
+  sel.innerHTML = settings.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+  if(current && settings.categories.includes(current)) sel.value = current;
+}
+
+function updateCurrencyLabel(){
+  const name = document.getElementById('fCountry').value;
+  const c = settings.countries.find(x=>x.name===name);
+  document.getElementById('currencyLabel').textContent = c ? c.currency : '—';
+}
+
+function homeAmount(e){
+  return (e.actualEur !== null && e.actualEur !== undefined && !isNaN(e.actualEur))
+    ? e.actualEur
+    : e.amount * (e.rate || 1);
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+// ---- Receipt / OCR ----
+function handleReceipt(e){
+  const file = e.target.files[0];
+  if(!file) return;
+
+  if(file.type === 'application/pdf'){
+    const reader = new FileReader();
+    reader.onload = function(ev){
+      lastReceiptDataUrl = ev.target.result;
+      document.getElementById('receiptPreview').style.display = 'none';
+      const prompt = document.getElementById('receiptPrompt');
+      prompt.style.display = 'block';
+      prompt.innerHTML = `📄 PDF gekoppeld: ${escapeHtml(file.name)}<br><span class="toggle-link">tik om te vervangen</span>`;
+      document.getElementById('ocrStatus').textContent = 'ℹ️ Tekstherkenning werkt alleen op foto\'s — vul bedrag/datum voor deze PDF handmatig in.';
+    };
+    reader.readAsDataURL(file);
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    const img = new Image();
+    img.onload = function(){
+      // downscale for storage/speed
+      const canvas = document.createElement('canvas');
+      const maxW = 1000;
+      const scale = Math.min(1, maxW / img.width);
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      lastReceiptDataUrl = canvas.toDataURL('image/jpeg', 0.7);
+
+      const preview = document.getElementById('receiptPreview');
+      preview.src = lastReceiptDataUrl;
+      preview.style.display = 'block';
+      document.getElementById('receiptPrompt').style.display = 'none';
+      resetReceiptPromptText();
+
+      runOcr(lastReceiptDataUrl);
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetReceiptPromptText(){
+  document.getElementById('receiptPrompt').innerHTML =
+    `📷 Tik om een foto te maken, te kiezen uit foto's, of te uploaden vanuit Bestanden/scans<br>de app leest bedrag &amp; datum automatisch uit foto's`;
+}
+
+function runOcr(dataUrl){
+  const status = document.getElementById('ocrStatus');
+  status.textContent = '🔍 Bon aan het lezen...';
+  Tesseract.recognize(dataUrl, 'eng')
+    .then(({data:{text}})=>{
+      status.textContent = '✅ Bon gelezen — controleer bedrag/datum';
+      document.getElementById('ocrRaw').textContent = text;
+      document.getElementById('ocrRawToggle').style.display = 'inline-block';
+      parseReceiptText(text);
+    })
+    .catch(err=>{
+      status.textContent = '⚠️ Kon bon niet automatisch lezen, vul handmatig in';
+      console.error(err);
+    });
+}
+function toggleOcrRaw(){
+  const el = document.getElementById('ocrRaw');
+  const link = document.getElementById('ocrRawToggle');
+  const open = el.style.display === 'block';
+  el.style.display = open ? 'none' : 'block';
+  link.textContent = open ? 'herkende tekst tonen' : 'herkende tekst verbergen';
+}
+
+function parseReceiptText(text){
+  // find amounts like 12.34 / 12,34 / 1.234,56 and pick the largest as likely total
+  const amountMatches = [...text.matchAll(/(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})/g)].map(m=>{
+    let v = m[1].replace(/\.(?=\d{3}\b)/g,'').replace(',', '.');
+    // handle case where thousands sep was comma
+    v = v.replace(/,(?=\d{3}\b)/g,'');
+    const num = parseFloat(v.replace(',', '.'));
+    return isNaN(num) ? null : num;
+  }).filter(n=>n!==null);
+  if(amountMatches.length){
+    const best = Math.max(...amountMatches);
+    document.getElementById('fAmount').value = best.toFixed(2);
+  }
+
+  // find date patterns dd/mm/yyyy, dd-mm-yyyy, yyyy-mm-dd
+  let dateMatch = text.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  let iso = null;
+  if(dateMatch){
+    iso = `${dateMatch[1]}-${pad(dateMatch[2])}-${pad(dateMatch[3])}`;
+  } else {
+    dateMatch = text.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})/);
+    if(dateMatch){
+      let yr = dateMatch[3];
+      if(yr.length===2) yr = '20'+yr;
+      iso = `${yr}-${pad(dateMatch[2])}-${pad(dateMatch[1])}`;
+    }
+  }
+  if(iso && !isNaN(new Date(iso).getTime())){
+    document.getElementById('fDate').value = iso;
+  }
+}
+function pad(n){ n=String(n); return n.length<2 ? '0'+n : n; }
+
+// ---- Expenses ----
+function addExpense(){
+  const date = document.getElementById('fDate').value || new Date().toISOString().slice(0,10);
+  const countryName = document.getElementById('fCountry').value;
+  const country = settings.countries.find(c=>c.name===countryName) || {currency:'EUR', rate:1};
+  const amount = parseFloat(document.getElementById('fAmount').value);
+  const category = document.getElementById('fCategory').value;
+  const payment = document.getElementById('fPayment').value;
+  const note = document.getElementById('fNote').value;
+  const keepPhoto = document.getElementById('keepPhoto').checked;
+  const actualEurRaw = document.getElementById('fActualEur').value;
+  const actualEur = actualEurRaw === '' ? null : parseFloat(actualEurRaw);
+  const charged = document.getElementById('fCharged').checked;
+  const totalAmountRaw = document.getElementById('fTotalAmount').value;
+  const totalAmount = totalAmountRaw === '' ? null : parseFloat(totalAmountRaw);
+
+  if(!amount || amount <= 0){
+    alert('Vul een geldig bedrag in.');
+    return;
+  }
+
+  if(editingId !== null){
+    const idx = expenses.findIndex(e=>e.id===editingId);
+    if(idx !== -1){
+      const existing = expenses[idx];
+      expenses[idx] = {
+        ...existing,
+        date, country: countryName, currency: country.currency,
+        amount, rate: country.rate, category, payment, note, actualEur, charged, totalAmount,
+        photo: keepPhoto ? (lastReceiptDataUrl || existing.photo) : null
+      };
+    }
+  } else {
+    expenses.push({
+      id: Date.now(),
+      date, country: countryName, currency: country.currency,
+      amount, rate: country.rate, category, payment, note, actualEur, charged, totalAmount,
+      photo: keepPhoto ? lastReceiptDataUrl : null
+    });
+  }
+  saveExpenses();
+  renderExpenses();
+  renderTotals();
+  resetForm();
+}
+
+function editExpense(id){
+  const e = expenses.find(x=>x.id===id);
+  if(!e) return;
+  editingId = id;
+  document.getElementById('fDate').value = e.date;
+  document.getElementById('fCountry').value = e.country;
+  updateCurrencyLabel();
+  document.getElementById('fAmount').value = e.amount;
+  document.getElementById('fCategory').value = e.category;
+  if(e.payment) document.getElementById('fPayment').value = e.payment;
+  document.getElementById('fNote').value = e.note || '';
+  document.getElementById('fActualEur').value = (e.actualEur !== null && e.actualEur !== undefined) ? e.actualEur : '';
+  document.getElementById('fCharged').checked = !!e.charged;
+  document.getElementById('fTotalAmount').value = (e.totalAmount !== null && e.totalAmount !== undefined) ? e.totalAmount : '';
+  document.getElementById('keepPhoto').checked = !!e.photo;
+  lastReceiptDataUrl = null;
+  const preview = document.getElementById('receiptPreview');
+  const prompt = document.getElementById('receiptPrompt');
+  if(e.photo && e.photo.startsWith('data:application/pdf')){
+    preview.style.display = 'none';
+    prompt.style.display = 'block';
+    prompt.innerHTML = '📄 PDF gekoppeld aan deze uitgave<br><span class="toggle-link">tik om te vervangen</span>';
+  } else if(e.photo){
+    preview.src = e.photo;
+    preview.style.display = 'block';
+    prompt.style.display = 'none';
+  } else {
+    preview.style.display = 'none';
+    prompt.style.display = 'block';
+    resetReceiptPromptText();
+  }
+  document.getElementById('submitBtn').textContent = 'Wijzigingen opslaan';
+  document.getElementById('cancelEditBtn').style.display = 'block';
+  document.getElementById('addExpenseHeading').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function cancelEdit(){
+  editingId = null;
+  resetForm();
+}
+
+function resetForm(){
+  document.getElementById('fAmount').value = '';
+  document.getElementById('fNote').value = '';
+  document.getElementById('fActualEur').value = '';
+  document.getElementById('fCharged').checked = false;
+  document.getElementById('fTotalAmount').value = '';
+  document.getElementById('receiptPreview').style.display = 'none';
+  document.getElementById('receiptPrompt').style.display = 'block';
+  resetReceiptPromptText();
+  document.getElementById('ocrStatus').textContent = '';
+  document.getElementById('ocrRaw').textContent = '';
+  document.getElementById('ocrRaw').style.display = 'none';
+  document.getElementById('ocrRawToggle').style.display = 'none';
+  document.getElementById('keepPhoto').checked = true;
+  document.getElementById('receiptInput').value = '';
+  lastReceiptDataUrl = null;
+  editingId = null;
+  document.getElementById('submitBtn').textContent = 'Uitgave toevoegen';
+  document.getElementById('cancelEditBtn').style.display = 'none';
+}
+
+function dataUrlToBlob(dataUrl){
+  const [header, base64] = dataUrl.split(',');
+  const mimeMatch = header.match(/data:(.*?);base64/);
+  const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+  const binary = atob(base64);
+  const array = new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++) array[i] = binary.charCodeAt(i);
+  return new Blob([array], {type: mime});
+}
+
+function viewReceipt(id){
+  const e = expenses.find(x=>x.id===id);
+  if(!e || !e.photo){ alert('Geen bonnetje opgeslagen bij deze uitgave.'); return; }
+  const blob = dataUrlToBlob(e.photo);
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank');
+  setTimeout(()=>URL.revokeObjectURL(url), 60000);
+}
+
+function deleteExpense(id){
+  if(!confirm('Deze uitgave verwijderen?')) return;
+  expenses = expenses.filter(e=>e.id!==id);
+  saveExpenses();
+  renderExpenses();
+  renderTotals();
+}
+
+function renderExpenses(){
+  const list = document.getElementById('expenseList');
+  document.getElementById('countPill').textContent = expenses.length;
+  if(!expenses.length){
+    list.innerHTML = '<div class="empty">Nog geen uitgaven toegevoegd</div>';
+    return;
+  }
+  const sorted = [...expenses].sort((a,b)=> b.date.localeCompare(a.date));
+  list.innerHTML = sorted.map(e=>`
+    <div class="expense-item">
+      ${e.photo && e.photo.startsWith('data:application/pdf')
+        ? `<div class="expense-thumb" style="display:flex;align-items:center;justify-content:center;font-size:20px;cursor:pointer;" onclick="viewReceipt(${e.id})" title="Bonnetje bekijken">📄</div>`
+        : e.photo ? `<img class="expense-thumb" style="cursor:pointer;" onclick="viewReceipt(${e.id})" title="Bonnetje bekijken" src="${e.photo}">` : `<div class="expense-thumb"></div>`}
+      <div class="expense-info">
+        <div class="top"><span>${escapeHtml(e.category)}${e.charged ? ' <span class="pill" style="background:#e8f8ec; color:var(--success);">✓ afgeschreven</span>' : ''}${(e.totalAmount && e.totalAmount > e.amount) ? ' <span class="pill" style="background:#fff4e5; color:#ff9500;">aanbetaald</span>' : ''}</span><span>${e.amount.toFixed(2)} ${escapeHtml(e.currency)}${(e.totalAmount && e.totalAmount > e.amount) ? ` / ${e.totalAmount.toFixed(2)}` : ''}</span></div>
+        <div class="meta">${e.date} · ${escapeHtml(e.country)}${e.payment ? ' · '+escapeHtml(e.payment) : ''} · ${homeAmount(e).toFixed(2)} ${escapeHtml(settings.home)}${(e.actualEur !== null && e.actualEur !== undefined) ? ' (werkelijk)' : ' (schatting)'}${(e.totalAmount && e.totalAmount > e.amount) ? ` · nog ${(e.totalAmount - e.amount).toFixed(2)} ${escapeHtml(e.currency)} te betalen` : ''}${e.note ? ' · '+escapeHtml(e.note) : ''}</div>
+      </div>
+      <div class="expense-actions">
+        <button class="btn-secondary btn-small" onclick="editExpense(${e.id})">✎</button>
+        <button class="btn-danger btn-small" onclick="deleteExpense(${e.id})">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderTotals(){
+  const box = document.getElementById('totalsBox');
+  const byCurrency = {};
+  const byCategory = {};
+  let grandHome = 0;
+  expenses.forEach(e=>{
+    if(!byCurrency[e.currency]) byCurrency[e.currency] = {sum:0, home:0};
+    byCurrency[e.currency].sum += e.amount;
+    byCurrency[e.currency].home += homeAmount(e);
+    grandHome += homeAmount(e);
+
+    if(!byCategory[e.category]) byCategory[e.category] = 0;
+    byCategory[e.category] += homeAmount(e);
+  });
+  let html = Object.entries(byCurrency).map(([currency, v])=>
+    `<div>${escapeHtml(currency)}: <strong>${v.sum.toFixed(2)} ${escapeHtml(currency)}</strong>`
+    + (currency !== settings.home ? ` <span style="color:var(--sub); font-weight:400;">(≈ ${v.home.toFixed(2)} ${escapeHtml(settings.home)})</span>` : '')
+    + `</div>`
+  ).join('');
+  html += `<div class="grand">Totaal omgerekend naar ${escapeHtml(settings.home)}: ${grandHome.toFixed(2)}</div>`;
+
+  const categoryEntries = Object.entries(byCategory).sort((a,b)=> b[1]-a[1]);
+  if(categoryEntries.length){
+    html += `<div class="budget-box"><div style="font-weight:500; margin-bottom:4px;">Per categorie (in ${escapeHtml(settings.home)})</div>`;
+    html += categoryEntries.map(([cat, sum])=>
+      `<div style="display:flex; justify-content:space-between;"><span>${escapeHtml(cat)}</span><strong>${sum.toFixed(2)}</strong></div>`
+    ).join('');
+    html += `</div>`;
+  }
+
+  if(settings.budget && settings.budget > 0){
+    const remaining = settings.budget - grandHome;
+    const pct = Math.min(100, (grandHome / settings.budget) * 100);
+    const color = pct < 75 ? 'var(--success)' : (pct < 100 ? '#ff9500' : 'var(--danger)');
+    html += `
+      <div class="budget-box">
+        <div>Budget: <strong>${settings.budget.toFixed(2)} ${escapeHtml(settings.home)}</strong></div>
+        <div class="budget-bar"><div class="budget-bar-fill" style="width:${pct}%; background:${color};"></div></div>
+        <div class="budget-remaining" style="color:${remaining < 0 ? 'var(--danger)' : 'var(--text)'};">
+          ${remaining >= 0 ? 'Nog te besteden: ' + remaining.toFixed(2) : 'Over budget: ' + Math.abs(remaining).toFixed(2)} ${escapeHtml(settings.home)}
+        </div>
+      </div>`;
+  }
+
+  box.innerHTML = html || '<div class="empty">Nog niets om te tellen</div>';
+}
+
+// ---- Export ----
+function buildRows(){
+  return expenses
+    .sort((a,b)=>a.date.localeCompare(b.date))
+    .map(e=>({
+      Datum: e.date,
+      Land: e.country,
+      Categorie: e.category,
+      'Betaald tot nu toe': e.amount,
+      Totaalbedrag: (e.totalAmount !== null && e.totalAmount !== undefined) ? e.totalAmount : '',
+      'Nog te betalen': (e.totalAmount && e.totalAmount > e.amount) ? +(e.totalAmount - e.amount).toFixed(2) : '',
+      Valuta: e.currency,
+      [`Bedrag (${settings.home})`]: +homeAmount(e).toFixed(2),
+      [`${settings.home} type`]: (e.actualEur !== null && e.actualEur !== undefined) ? 'Werkelijk' : 'Schatting',
+      Afgeschreven: e.charged ? 'Ja' : 'Nee',
+      Betaalmethode: e.payment || '',
+      Notitie: e.note || ''
+    }));
+}
+async function exportExcel(){
+  if(!expenses.length){ alert('Nog geen uitgaven om te exporteren.'); return; }
+  const sorted = [...expenses].sort((a,b)=>a.date.localeCompare(b.date));
+  const hasPhotos = sorted.some(e=>e.photo);
+
+  if(!hasPhotos){
+    const ws = XLSX.utils.json_to_sheet(buildRows());
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Uitgaven');
+    XLSX.writeFile(wb, `vakantie-uitgaven-${todayStr()}.xlsx`);
+    return;
+  }
+
+  // Bundle xlsx + receipt files in a zip, with clickable hyperlinks to the files
+  const zip = new JSZip();
+  const folder = zip.folder('bonnetjes');
+
+  const rows = sorted.map(e=>{
+    let filename = '';
+    if(e.photo){
+      const isPdf = e.photo.startsWith('data:application/pdf');
+      const ext = isPdf ? 'pdf' : 'jpg';
+      filename = `${e.date}_${e.id}.${ext}`;
+      const base64 = e.photo.split(',')[1];
+      folder.file(filename, base64, {base64:true});
+    }
+    return {
+      Datum: e.date,
+      Land: e.country,
+      Categorie: e.category,
+      'Betaald tot nu toe': e.amount,
+      Totaalbedrag: (e.totalAmount !== null && e.totalAmount !== undefined) ? e.totalAmount : '',
+      'Nog te betalen': (e.totalAmount && e.totalAmount > e.amount) ? +(e.totalAmount - e.amount).toFixed(2) : '',
+      Valuta: e.currency,
+      [`Bedrag (${settings.home})`]: +homeAmount(e).toFixed(2),
+      [`${settings.home} type`]: (e.actualEur !== null && e.actualEur !== undefined) ? 'Werkelijk' : 'Schatting',
+      Afgeschreven: e.charged ? 'Ja' : 'Nee',
+      Betaalmethode: e.payment || '',
+      Notitie: e.note || '',
+      Bonnetje: filename
+    };
+  });
+
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const headers = Object.keys(rows[0]);
+  const bonnetjeCol = headers.indexOf('Bonnetje');
+  rows.forEach((r, i)=>{
+    if(r.Bonnetje){
+      const cellAddr = XLSX.utils.encode_cell({r:i+1, c:bonnetjeCol});
+      if(ws[cellAddr]){
+        ws[cellAddr].l = {Target: `bonnetjes/${r.Bonnetje}`, Tooltip:'Open bonnetje'};
+      }
+    }
+  });
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Uitgaven');
+  const xlsxArray = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+  zip.file(`vakantie-uitgaven-${todayStr()}.xlsx`, xlsxArray);
+
+  const blob = await zip.generateAsync({type:'blob'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `vakantie-uitgaven-${todayStr()}.zip`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+function exportCsv(){
+  if(!expenses.length){ alert('Nog geen uitgaven om te exporteren.'); return; }
+  const rows = buildRows();
+  const headers = Object.keys(rows[0]);
+  const csv = [headers.join(',')].concat(
+    rows.map(r=>headers.map(h=>`"${String(r[h]).replace(/"/g,'""')}"`).join(','))
+  ).join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `vakantie-uitgaven-${todayStr()}.csv`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+
+function exportBackup(){
+  const backup = { settings, expenses, exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `vakantie-backup-${todayStr()}.json`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function handleImportBackup(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    try{
+      const data = JSON.parse(ev.target.result);
+      if(!data.settings || !data.expenses){ throw new Error('invalid backup file'); }
+      if(!confirm('Dit vervangt al je huidige data op dit toestel met de data uit de back-up. Doorgaan?')) return;
+
+      settings = data.settings;
+      if(!settings.paymentMethods || !settings.paymentMethods.length){
+        settings.paymentMethods = ['Mastercard EP','Mastercard JT','Visa EP','Pin EP','Pin JT','Cash','Bank ING','Bank ABN'];
+      }
+      if(!settings.categories || !settings.categories.length){
+        settings.categories = ['Tickets','Hotel','Vaccinaties','Parkeren','Transport OV','Transport privé','Visum','Ontbijt','Lunch','Diner','Snacks','Drinks','Attracties','Activiteiten','Boodschappen','Overig'];
+      }
+      if(typeof settings.budget !== 'number') settings.budget = 0;
+      expenses = data.expenses;
+
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
+
+      renderSettingsForm();
+      renderCountrySelect();
+      renderPaymentSelect();
+      renderCategorySelect();
+      renderExpenses();
+      renderTotals();
+      alert('Back-up geïmporteerd.');
+    } catch(err){
+      console.error(err);
+      alert('Kon dit bestand niet lezen als back-up. Controleer of je het juiste bestand hebt gekozen.');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function resetAll(){
+  if(!confirm('Weet je zeker dat je ALLE uitgaven wilt wissen? Dit kan niet ongedaan gemaakt worden.')) return;
+  expenses = [];
+  saveExpenses();
+  renderExpenses();
+  renderTotals();
+}
+
+// ---- Init ----
+function init(){
+  renderSettingsForm();
+  renderCountrySelect();
+  renderPaymentSelect();
+  renderCategorySelect();
+  document.getElementById('fDate').value = todayStr();
+  renderExpenses();
+  renderTotals();
+}
+init();
+</script>
+</body>
+</html>
